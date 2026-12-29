@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17212b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Rilievo Meccanico – V1.2</title>
+<style>
+:root{--ink:#17212b;--muted:#637282;--line:#d6dee6;--blue:#1769aa;--bg:#eef2f5}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,Arial}header{background:#17212b;color:white;padding:15px 17px}header h1{font-size:19px;margin:0}header p{font-size:12px;color:#cbd5df;margin:4px 0 0}main{max-width:1100px;margin:auto;padding:13px;display:grid;gap:12px}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:13px}h2{font-size:16px;margin:0 0 9px}.muted{color:var(--muted);font-size:13px;line-height:1.45}label{display:block;color:var(--muted);font-size:12px;font-weight:650;margin:9px 0 4px}input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:white}button,.upload{border:0;border-radius:8px;padding:10px 12px;background:var(--blue);color:white;font-weight:650;cursor:pointer;text-align:center}.secondary{background:#e9eef3;color:var(--ink);border:1px solid var(--line)}.danger{background:#fff0ef;color:#a52a21;border:1px solid #efc9c4}.upload{display:block;background:#e8f2fb;color:#145b91;border:1px dashed #79a8d1}input[type=file]{display:none}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.views{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.view{border:1px solid var(--line);border-radius:10px;overflow:hidden}.viewhead{padding:9px;background:#f3f6f8;display:flex;gap:7px;align-items:center}.viewhead input{min-width:0}.canvases{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px}.canvases figure{margin:0;min-width:0}.canvases figcaption{font-size:11px;color:var(--muted);padding:3px}canvas{width:100%;height:auto;border:1px solid #e1e6eb;border-radius:5px;background:white;display:block}.dims{padding:8px;display:grid;gap:6px}.dim{display:grid;grid-template-columns:1fr 100px 32px;gap:5px;align-items:center}.dim b{font-size:13px}.dim input{padding:7px}.small{padding:6px;font-size:12px}.note{padding:10px;background:#fff8e6;border:1px solid #f0dda6;border-radius:8px;color:#6b5315;font-size:12px;line-height:1.4}.status{font-size:12px;color:#17633b;padding:7px}.empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:9px}footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}@media(min-width:850px){main{grid-template-columns:310px 1fr;align-items:start}.left{position:sticky;top:10px}}@media print{header,.left,.actions,.viewhead button,footer{display:none!important}main{display:block;padding:0}.panel{border:0}.views{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><h1>Rilievo Meccanico – V1.2</h1><p>Acquisizione foto corretta, segmentazione locale e scheda quote</p></header>
+<main><section class="left">
+<div class="panel"><h2>1 · Componente</h2><label>Nome</label><input id="name" placeholder="Es. Grillo / boccola / staffa"><label>Codice</label><input id="code" placeholder="Facoltativo"><label>Fotografie (anche più di una)</label><label class="upload" for="files">＋ Scatta o seleziona fotografie</label><input id="files" type="file" accept="image/*" multiple>
+<div class="note" style="margin-top:10px"><b>Per ottenere un buon contorno:</b> appoggia il pezzo su uno sfondo uniforme e contrastante, evita ombre forti e fotografa il più possibile perpendicolarmente. L'elaborazione avviene nel browser: le foto non vengono inviate a un servizio a pagamento.</div>
+<label>Soglia di separazione sfondo / pezzo</label><input id="threshold" type="range" min="12" max="110" value="42"><div class="muted">Valore: <span id="tv">42</span> · aumentalo se il contorno perde parti del pezzo; riducilo se include lo sfondo.</div>
+<div class="row actions" style="margin-top:12px"><button id="reprocess">Rielabora tutte le foto</button><button class="secondary" id="addref">＋ Aggiungi quota</button></div>
+<div class="row actions" style="margin-top:8px"><button class="secondary" id="save">Salva progetto</button><button class="secondary" id="export">Esporta progetto</button></div>
+<div class="row actions" style="margin-top:8px"><button class="secondary" id="pdf">Stampa / PDF</button><button class="danger" id="clear">Nuovo rilievo</button></div>
+<label>Importa progetto JSON</label><input id="import" type="file" accept=".json,application/json">
+<div id="status" class="status">Pronto. Aggiungi una fotografia per iniziare.</div></div></section>
+<section><div class="panel"><h2>2 · Contorno estratto e riferimenti</h2><p class="muted">A sinistra vedi la fotografia; a destra la maschera/contorno isolato. Le quote sono riferimenti da verificare: non sono misure calcolate.</p><div id="views" class="views"><div class="empty">Nessuna fotografia caricata.</div></div></div>
+<div class="panel" style="margin-top:12px"><h2>3 · Note tecniche</h2><textarea id="notes" rows="3" placeholder="Materiale, filettature, tolleranze, strumenti, osservazioni..."></textarea></div></section></main><footer>V1.2 sperimentale · elaborazione immagini sul dispositivo · esportazione progetto trasferibile su PC</footer>
+<script>
+const $=id=>document.getElementById(id);let items=[];
+const defaults=[{label:"Larghezza massima",value:""},{label:"Altezza massima",value:""}];
+const uid=()=>Math.random().toString(36).slice(2,10);
+function read(f){return new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
+function load(src){return new Promise((ok,no)=>{let im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error("Formato immagine non leggibile da Chrome"));im.src=src})}
+function cloneDefaults(){return defaults.map(d=>({label:d.label,value:""}))}
+$("threshold").oninput=()=>{$("tv").textContent=$("threshold").value};
+$("files").addEventListener("change",async e=>{
+ const selected=Array.from(e.target.files||[]);
+ if(!selected.length){$("status").textContent="Nessun file selezionato.";return;}
+ let added=0,errors=[];
+ $("status").textContent=`Selezionate ${selected.length} foto. Lettura in corso…`;
+ for(let idx=0;idx<selected.length;idx++){
+  const f=selected[idx];
+  try{
+   if(!f.type || !f.type.startsWith("image/"))throw new Error("Il file non risulta un'immagine.");
+   $("status").textContent=`Lettura foto ${idx+1}/${selected.length}: ${f.name}`;
+   const data=await read(f);
+   const img=await load(data);
+   const maxSide=1400,scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+   const cv=document.createElement("canvas");
+   cv.width=Math.max(1,Math.round(img.naturalWidth*scale));
+   cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const cx=cv.getContext("2d");
+   cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);
+   cx.drawImage(img,0,0,cv.width,cv.height);
+   const compact=cv.toDataURL("image/jpeg",0.82);
+   items.push({id:uid(),name:"Vista "+(items.length+1),src:compact,dims:cloneDefaults()});
+   added++;
+  }catch(err){errors.push(`${f.name}: ${err.message||"errore di lettura"}`)}
+ }
+ e.target.value="";
+ if(added){render();$("status").textContent=`${added} fotografia/e acquisite correttamente.${errors.length?" Alcuni file non sono stati letti: "+errors.join("; "):""}`}
+ else{$("status").textContent="Nessuna foto acquisita. "+(errors.join("; ")||"Formato non supportato.");alert("Chrome non è riuscito a leggere la foto. Prova a selezionare un'immagine JPG o PNG dalla galleria.")}
+});
+function segment(img,threshold){
+ const max=520,scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+ let c=document.createElement("canvas");c.width=w;c.height=h;let x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);let im=x.getImageData(0,0,w,h),d=im.data;
+ // Estimate background RGB from border samples, then mark pixels sufficiently different.
+ let sums=[0,0,0],n=0,step=Math.max(1,Math.floor(Math.max(w,h)/100));
+ function sample(px,py){let k=(py*w+px)*4;for(let q=0;q<3;q++)sums[q]+=d[k+q];n++}
+ for(let px=0;px<w;px+=step){sample(px,0);sample(px,h-1)}for(let py=0;py<h;py+=step){sample(0,py);sample(w-1,py)}
+ let bg=sums.map(v=>v/n),mask=new Uint8Array(w*h),tol=+threshold;
+ for(let p=0;p<w*h;p++){let k=p*4,dist=Math.sqrt((d[k]-bg[0])**2+(d[k+1]-bg[1])**2+(d[k+2]-bg[2])**2);if(dist>tol*1.65)mask[p]=1}
+ // Keep the largest 8-connected foreground component.
+ let seen=new Uint8Array(w*h),best=[];
+ for(let p=0;p<w*h;p++){if(!mask[p]||seen[p])continue;let q=[p],comp=[];seen[p]=1;for(let z=0;z<q.length;z++){let a=q[z];comp.push(a);let px=a%w,py=(a/w)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let xx=px+dx,yy=py+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;let b=yy*w+xx;if(mask[b]&&!seen[b]){seen[b]=1;q.push(b)}}}}if(comp.length>best.length)best=comp}
+ let minX=w,minY=h,maxX=0,maxY=0;for(let p of best){let px=p%w,py=(p/w)|0;minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py)}
+ let valid=best.length>Math.max(40,w*h*.001)&&maxX-minX>w*.025&&maxY-minY>h*.025;
+ let out=document.createElement("canvas");out.width=w;out.height=h;let ox=out.getContext("2d");ox.fillStyle="#fff";ox.fillRect(0,0,w,h);
+ if(valid){let pix=ox.createImageData(w,h),edge=new Uint8Array(w*h);for(let p of best){pix.data[p*4]=35;pix.data[p*4+1]=105;pix.data[p*4+2]=165;pix.data[p*4+3]=255;let px=p%w,py=(p/w)|0;if(px===0||py===0||px===w-1||py===h-1||!mask[p-1]||!mask[p+1]||!mask[p-w]||!mask[p+w])edge[p]=1}
+ ox.putImageData(pix,0,0);ox.strokeStyle="#d0442f";ox.lineWidth=Math.max(1,w/500);ox.beginPath();for(let p=0;p<edge.length;p++)if(edge[p]){let px=p%w,py=(p/w)|0;ox.rect(px,py,1,1)}ox.stroke()}
+ return {canvas:out,valid,bounds:valid?{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1}:null,ratio:best.length/(w*h)};
+}
+function render(){let root=$("views");if(!items.length){root.innerHTML='<div class="empty">Nessuna fotografia caricata.</div>';return}
+ root.innerHTML=items.map(v=>`<article class="view"><div class="viewhead"><input data-name="${v.id}" value="${v.name.replace(/"/g,"&quot;")}"><button class="danger small" data-remove="${v.id}">Rimuovi</button></div><div class="canvases"><figure><canvas id="photo_${v.id}"></canvas><figcaption>Fotografia originale</figcaption></figure><figure><canvas id="mask_${v.id}"></canvas><figcaption>Contorno isolato</figcaption></figure></div><div class="dims"><b>Quote da verificare (mm)</b>${v.dims.map((d,i)=>`<div class="dim"><b>${d.label}</b><input data-val="${v.id}:${i}" value="${d.value}" placeholder="Inserisci mm" inputmode="decimal"><button class="secondary small" data-del="${v.id}:${i}">×</button></div>`).join("")}<button class="secondary small" data-add="${v.id}">＋ Quota in questa vista</button><div class="muted">${v.resultText||"Elaborazione in attesa"}</div></div></article>`).join("");
+ for(let v of items){let im=new Image();im.onerror=()=>{v.resultText="Immagine non visualizzabile da Chrome: prova JPG o PNG.";return};im.onload=()=>{let a=$("photo_"+v.id),b=$("mask_"+v.id);a.width=b.width=Math.min(700,im.naturalWidth);a.height=b.height=Math.round(a.width*im.naturalHeight/im.naturalWidth);a.getContext("2d").drawImage(im,0,0,a.width,a.height);let seg=segment(im,$("threshold").value);b.width=seg.canvas.width;b.height=seg.canvas.height;b.getContext("2d").drawImage(seg.canvas,0,0);v.resultText=seg.valid?`Componente isolato · area foreground ${(seg.ratio*100).toFixed(1)}% · contorno estratto`:"Contorno non affidabile: prova sfondo uniforme e regola la soglia.";if(seg.valid){v.bounds=seg.bounds;v.imageSize={w:seg.canvas.width,h:seg.canvas.height}}let note=root.querySelector(`[data-name="${v.id}"]`);};im.src=v.src}
+ root.querySelectorAll("[data-name]").forEach(e=>e.onchange=()=>{let v=items.find(z=>z.id===e.dataset.name);v.name=e.value});
+ root.querySelectorAll("[data-remove]").forEach(e=>e.onclick=()=>{items=items.filter(v=>v.id!==e.dataset.remove);render()});
+ root.querySelectorAll("[data-val]").forEach(e=>e.onchange=()=>{let [id,i]=e.dataset.val.split(":");items.find(v=>v.id===id).dims[+i].value=e.value});
+ root.querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{let[id,i]=e.dataset.del.split(":");items.find(v=>v.id===id).dims.splice(+i,1);render()});
+ root.querySelectorAll("[data-add]").forEach(e=>e.onclick=()=>addDim(items.find(v=>v.id===e.dataset.add)));
+}
+function addDim(v){let label=prompt("Nome della quota (es. Ø foro, interasse, spessore):","Nuova quota");if(label){v.dims.push({label,value:""});render()}}
+$("addref").onclick=()=>{if(!items.length){alert("Carica prima una fotografia.");return}addDim(items[0])};
+async function processAll(){if(!items.length)return;$("status").textContent="Elaborazione locale delle fotografie…";render();setTimeout(()=>$("status").textContent="Elaborazione completata. Verifica i contorni: riflessi e sfondi non uniformi possono richiedere una nuova foto o una soglia diversa.",250)}
+$("reprocess").onclick=processAll;
+function project(){return {format:"RilievoMeccanicoProject",version:1,name:$("name").value,code:$("code").value,notes:$("notes").value,items,created:new Date().toISOString()}}
+$("save").onclick=()=>{try{localStorage.setItem("rm_v1",JSON.stringify(project()));$("status").textContent="Progetto salvato nel browser."}catch(e){alert("Spazio browser insufficiente: usa Esporta progetto.")}};
+$("export").onclick=()=>{let blob=new Blob([JSON.stringify(project())],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=(($("name").value||"rilievo").replace(/[^a-z0-9_-]/gi,"_"))+".json";a.click();URL.revokeObjectURL(a.href)};
+$("import").onchange=async e=>{try{let p=JSON.parse(await e.target.files[0].text());$("name").value=p.name||"";$("code").value=p.code||"";$("notes").value=p.notes||"";items=p.items||[];await processAll()}catch(err){alert("Progetto non valido.")}e.target.value=""};
+$("pdf").onclick=()=>window.print();$("clear").onclick=()=>{if(confirm("Cancellare il rilievo corrente?")){items=[];$("name").value="";$("code").value="";$("notes").value="";render()}};
+try{let p=JSON.parse(localStorage.getItem("rm_v1")||"null");if(p){$("name").value=p.name||"";$("code").value=p.code||"";$("notes").value=p.notes||"";items=p.items||[];render()}}catch(e){}
+</script><script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(err => console.warn("Service worker:", err)));
+}
+</script>
+</body></html>
